@@ -36,8 +36,9 @@ public class Template {
 
     private List<Item> items = new ArrayList<>();
 
-    public void add(Item item) {
+    public Template add(Item item) {
         items.add(item);
+        return this;
     }
 
     public List<Item> getItems() {

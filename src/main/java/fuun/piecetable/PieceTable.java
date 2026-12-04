@@ -10,6 +10,8 @@ public class PieceTable implements fuun.DNA {
     protected Segment head = null;
     protected Segment tail = null;
 
+    private static int BIG_SEG_SIZE = 1_000_000;
+
     @Override
     public void append(Base[] bases) {
         if (bases.length == 0) {
@@ -18,21 +20,71 @@ public class PieceTable implements fuun.DNA {
         append(new Buffer(bases, 0, bases.length - 1));
     }
 
-    private Segment collapse(Segment start) {
+    private boolean isSmall(Segment seg) {
+        return seg.getBuffer().length() < BIG_SEG_SIZE;
+    }
+
+    private Segment collapse(Segment start, Segment last) {
+        var end = last.getNext();
         var size = 0;
-        for (var seg = start; seg != null; seg = seg.getNext()) {
+
+        for (var seg = start; seg != end; seg = seg.getNext()) {
             size += seg.getBuffer().length();
         }
 
         var bases = new Base[size];
         var index = 0;
-        for (var seg = start; seg != null; seg = seg.getNext()) {
+        for (var seg = start; seg != end; seg = seg.getNext()) {
             var buf = seg.getBuffer();
             System.arraycopy(buf.data(), buf.first(), bases, index, buf.length());
             index += buf.length();
         }
 
         return new Segment(new Buffer(bases, 0, bases.length - 1));
+    }
+
+    private Segment findRunEnd(Segment start) {
+        var end = start;
+
+        while (end.getNext() != null && isSmall(end.getNext())) {
+            end = end.getNext();
+        }
+
+        return end;
+    }
+
+    private Segment collapseRun(Segment start) {
+        var end = findRunEnd(start);
+
+        if (end == start) {
+            return start;
+        }
+
+        var collapsed = collapse(start, end);
+
+        collapsed.setNext(end.getNext());
+
+        return collapsed;
+    }
+
+    private Segment[] collapse(Segment start) {
+        var first = isSmall(start)
+                ? collapseRun(start)
+                : start;
+        var prevSeg = first;
+        var curSeg = first.getNext();
+
+        while (curSeg != null) {
+            if (isSmall(curSeg)) {
+                curSeg = collapseRun(curSeg);
+            }
+
+            prevSeg.setNext(curSeg);
+            prevSeg = curSeg;
+            curSeg = curSeg.getNext();
+        }
+
+        return new Segment[] { first, prevSeg };
     }
 
     private Segment[] copySegments(Segment start) {
@@ -47,8 +99,8 @@ public class PieceTable implements fuun.DNA {
         }
 
         if (segCount > fuun.Utils.SEGMENT_LIMIT) {
-            var seg = collapse(start);
-            return new Segment[] { seg, seg };
+            var segs = collapse(start);
+            return new Segment[] { segs[0], segs[1] };
         }
 
         return new Segment[] { first, last };
@@ -96,8 +148,9 @@ public class PieceTable implements fuun.DNA {
         }
 
         if (segCount > fuun.Utils.SEGMENT_LIMIT) {
-            head = collapse(head);
-            tail = head;
+            var segs = collapse(head);
+            head = segs[0];
+            tail = segs[1];
         }
 
         return result;

@@ -31,10 +31,10 @@ public class Matcher {
                     cursor = newCursor;
                     break;
                 }
-                case Pattern.Open openItem:
+                case Pattern.Open _:
                     cursorStack.push(cursor.copy());
                     break;
-                case Pattern.Close closeItem:
+                case Pattern.Close _:
                     env.add(dna.slice(cursorStack.pop(), cursor));
                     break;
                 default:
